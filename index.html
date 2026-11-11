@@ -29,9 +29,8 @@
   form { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: grid; gap: 20px; }
   .sec { display: grid; gap: 10px; }
   .sec-title { font-size: 13px; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
-  .row { display: grid; gap: 12px; grid-template-columns: repeat(3, 1fr); }
-  .row.two { grid-template-columns: repeat(2, 1fr); }
-  @media (max-width: 560px) { .row, .row.two { grid-template-columns: 1fr; } }
+  .row { display: grid; gap: 12px; grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 720px) { .row { grid-template-columns: repeat(2, 1fr); } }
   label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
   input[type=date], input[type=month] { font: inherit; font-size: 15px; color: var(--text); background: var(--soft);
     border: 1px solid transparent; border-radius: 10px; padding: 11px 12px; width: 100%; }
@@ -39,12 +38,22 @@
   .seg { display: flex; background: var(--soft); border-radius: 10px; padding: 3px; gap: 3px; }
   .seg button { flex: 1; font: inherit; font-size: 14px; border: 0; border-radius: 8px; background: none; color: var(--muted); padding: 8px 0; cursor: pointer; }
   .seg button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-  .date-ret { display: grid; gap: 6px; }
-  .date-ret .lbl { font-size: 13px; color: var(--muted); }
-  .ret-add { font: inherit; font-size: 15px; text-align: left; color: var(--muted); background: none; cursor: pointer;
-    border: 1.5px dashed var(--line); border-radius: 10px; padding: 10px 12px; min-height: 47px; }
-  .ret-add:hover { border-color: var(--accent); color: var(--accent); }
-  .ret-add small { font-size: 12px; }
+  /* 가는 날 → 오는 날을 한 상자로 묶음 */
+  .dates { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; background: var(--soft);
+    border: 1px solid transparent; border-radius: 12px; }
+  .dates:focus-within { border-color: var(--accent); background: var(--card); }
+  .dbox { display: grid; gap: 2px; padding: 8px 12px; min-width: 0; position: relative; }
+  .dbox .lbl { font-size: 12px; color: var(--muted); }
+  .dates input[type=date], .dates input[type=month] { background: none; border: 0; border-radius: 6px; padding: 2px 0; font-weight: 600; }
+  .dates input:focus { background: none; }
+  .dates .arrow { display: flex; align-items: center; color: var(--muted); font-size: 16px; padding: 0 4px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+  .ret-add { font: inherit; font-size: 15px; text-align: left; color: var(--accent); font-weight: 600; background: none; cursor: pointer;
+    border: 0; padding: 2px 0; }
+  .ret-add small { font-size: 12px; font-weight: 400; color: var(--muted); }
+  .ret-x { position: absolute; top: 6px; right: 8px; width: 20px; height: 20px; border-radius: 50%; border: 0; cursor: pointer;
+    background: var(--line); color: var(--muted); font-size: 11px; line-height: 20px; padding: 0; }
+  .ret-x:hover { background: var(--accent); color: #fff; }
+  .nights { font-size: 12px; color: var(--muted); }
   .divider { height: 1px; background: var(--line); margin: 0 -20px; }
 
   /* 시간 필터: 가는 편 | 오는 편 */
@@ -158,13 +167,19 @@
     </div>
 
     <!-- 2줄: 날짜 -->
-    <div class="row two">
-      <label>가는 날 <input id="depart" type="date" required></label>
-      <div class="date-ret">
-        <span class="lbl">오는 날</span>
-        <input id="ret" type="date" aria-label="오는 날" hidden>
-        <!-- 편도일 때는 이 버튼이 오는 날 자리를 채움. 누르면 왕복으로 전환 -->
-        <button type="button" class="ret-add" id="retAdd">+ 오는 날 추가 <small>(왕복)</small></button>
+    <div class="sec">
+      <div class="sec-title"><span>여행 날짜</span><span class="nights" id="nights"></span></div>
+      <div class="dates">
+        <label class="dbox"><span class="lbl">가는 날</span><input id="depart" type="date" required></label>
+        <span class="arrow" aria-hidden="true">→</span>
+        <div class="dbox">
+          <span class="lbl">오는 날</span>
+          <input id="ret" type="date" aria-label="오는 날" hidden>
+          <!-- 편도일 때는 이 버튼이 오는 날 자리를 채움. 누르면 왕복으로 전환 -->
+          <button type="button" class="ret-add" id="retAdd">+ 추가 <small>(왕복)</small></button>
+          <!-- 왕복일 때 ✕ 누르면 편도로 -->
+          <button type="button" class="ret-x" id="retX" aria-label="오는 날 지우고 편도로" hidden>✕</button>
+        </div>
       </div>
     </div>
 
@@ -318,19 +333,35 @@ seg('trip', 'trip', () => {
   const round = state.trip === 'round';
   $('ret').hidden = !round;
   $('retAdd').hidden = round;
+  $('retX').hidden = !round;
   $('legBack').hidden = !round;
+  showNights();
 });
 $('retAdd').addEventListener('click', () => {
   $('trip').querySelector('[data-v=round]').click();
   $('ret').focus();
 });
+$('retX').addEventListener('click', () => $('trip').querySelector('[data-v=oneway]').click());
+
+// 왕복 특정일이면 "3박 4일"처럼 일정 길이를 보여줌
+function showNights() {
+  const a = $('depart').value, b = $('ret').value;
+  let t = '';
+  if (state.trip === 'round' && state.unit === 'day' && a && b) {
+    const n = Math.round((new Date(b) - new Date(a)) / 86400000);
+    t = n > 0 ? `${n}박 ${n + 1}일` : '당일치기';
+  }
+  $('nights').textContent = t;
+}
 
 // 오는 날은 가는 날보다 빠를 수 없음
 function syncRet() {
   $('ret').min = $('depart').value;
   if ($('ret').value && $('ret').value < $('depart').value) $('ret').value = $('depart').value;
+  showNights();
 }
 $('depart').addEventListener('change', syncRet);
+$('ret').addEventListener('change', showNights);
 
 seg('unit', 'unit', () => {
   const month = state.unit === 'month';
